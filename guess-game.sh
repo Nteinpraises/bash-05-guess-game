@@ -122,3 +122,28 @@ while true; do
         *) echo "Please choose 1 or 5." ;;
     esac
 done
+
+
+show_history() {
+    local count
+    count=$(awk -F'|' -v p="$name" '$1 == p { n++ } END { print n + 0 }' "$CLEAN_FILE")
+
+    if (( count == 0 )); then
+        echo "No games yet."
+        return
+    fi
+
+    echo "History for $name"
+    printf "%-3s %-19s %-7s %5s %9s\n" "#" "STARTED" "LEVEL" "TRIES" "TIME"
+    awk -F'|' -v p="$name" '
+        $1 == p {
+            n++
+            sum += $5
+            time = sprintf("%dm%02ds", int($6 / 60), $6 % 60)
+            printf "%-3d %-19s %-7s %5d %9s\n", n, $3, $2, $5, time
+        }
+        END {
+            printf "Games: %d (all levels) · Average: %d tries\n", n, int(sum / n)
+        }
+    ' "$CLEAN_FILE"
+}
