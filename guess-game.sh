@@ -147,3 +147,26 @@ show_history() {
         }
     ' "$CLEAN_FILE"
 }
+
+
+show_leaderboard() {
+    
+    local rows
+    rows=$(awk -F'|' -v l="$level" '$2 == l { print $1 "|" ($5 + 0) "|" ($6 + 0) "|" substr($3, 1, 10) }' "$CLEAN_FILE" \
+        | LC_ALL=C sort -t'|' -k1,1 -k2,2n -k3,3n \
+        | awk -F'|' '$1 != last { print; last = $1 }' \
+        | LC_ALL=C sort -t'|' -k2,2n -k3,3n -k1,1 \
+        | head -5)
+
+    if [[ -z "$rows" ]]; then
+        echo "No $level games played yet."
+        return
+    fi
+
+    echo "Leaderboard · $level · best game per player"
+    printf "%-4s %-15s %5s %9s  %s\n" "#" "PLAYER" "TRIES" "TIME" "DATE"
+    awk -F'|' '{
+        time = sprintf("%dm%02ds", int($3 / 60), $3 % 60)
+        printf "%-4d %-15s %5d %9s  %s\n", NR, $1, $2, time, $4
+    }' <<< "$rows"
+}
