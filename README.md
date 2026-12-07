@@ -14,6 +14,11 @@ A Bash guessing game with three difficulty levels, a saved game history, a leade
 
 Example: `./guess-game.sh abega hard`
 
+## Screenshots
+
+![alt text](<assets/img/Pasted image.png>)
+![alt text](<assets/img/Screenshot From 2026-12-07 15-30-38.png>)
+
 ## Levels
 
  Level
