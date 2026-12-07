@@ -67,4 +67,42 @@ play_game() {
             continue
         fi
 
-        
+        # guess=$(( 10#$guess ))
+
+        # if (( guess < 1 || guess > max )); then
+        #     echo "Your guess must be between 1 and $max."
+        #     continue
+        # fi
+
+        (( tries++ ))
+
+        if (( guess < secret )); then
+            echo "Too low."
+        elif (( guess > secret )); then
+            echo "Too high."
+        else
+            break
+        fi
+    done
+
+    end_epoch=$(date +%s)
+    end_text=$(date '+%Y-%m-%d %H:%M:%S')
+    seconds=$(( end_epoch - start_epoch ))
+
+    echo "Correct! The number was $secret. You needed $tries tries ($seconds seconds)."
+
+    echo "$name|$level|$start_text|$end_text|$tries|$seconds" >> "$GAMES_FILE"
+}
+
+while true; do
+    show_header
+    echo "1) Play"
+    echo "5) Quit"
+    read -r -p "Choose: " choice || break
+
+    case "$choice" in
+        1) play_game ;;
+        5) echo "Thank you for playing, $name!"; break ;;
+        *) echo "Please choose 1 or 5." ;;
+    esac
+done
