@@ -44,6 +44,22 @@ show_header() {
     echo "GUESS THE NUMBER, Player-name: $name , Level: $level (1-$max)"
 }
 
+report_personal_best() {
+    local tries="$1" best
+    best=$(awk -F'|' -v p="$name" -v l="$level" '
+        $1 == p && $2 == l && (!seen || $5 + 0 < best) { best = $5 + 0; seen = 1 }
+        END { if (seen) print best }
+    ' "$CLEAN_FILE")
+
+    if [[ -z "$best" ]]; then
+        echo "This is your first $level game."
+    elif (( tries < best )); then
+        echo "New personal best on $level!"
+    else
+        echo "Your personal best on $level is $best tries."
+    fi
+}
+
 play_game() {
     local secret guess tries=0
     local start_epoch end_epoch start_text end_text seconds
