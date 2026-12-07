@@ -1,11 +1,12 @@
 #!/bin/bash
 
 
-# GAMES_FILE="${GAMES_FILE:-$HOME/.guess-game-games.txt}"
+ GAMES_FILE="${GAMES_FILE:-$HOME/.guess-game-games.txt}"
 
 usage() {
     echo "Usage: $0 NAME [easy|normal|hard]" >&2
 }
+
 
 if [[ $# -lt 1 || $# -gt 2 ]]; then
     usage
@@ -15,7 +16,7 @@ fi
 name="${1,,}"
 
 if [[ ! "$name" =~ ^[a-z0-9]{1,15}$ ]]; then
-    echo "Error: the name should be 1 to 15 letters" >&2
+    echo "Error: the name must be 1 to 15 letters or digits, got '$1'" >&2
     exit 1
 fi
 
@@ -38,10 +39,25 @@ if ! touch "$GAMES_FILE" 2>/dev/null; then
     exit 1
 fi
 
+CLEAN_FILE=$(mktemp)
+trap 'rm -f "$CLEAN_FILE"' EXIT
+bad_lines=0
+
+# Copy only the valid lines into CLEAN_FILE and count the damaged ones
+refresh_clean_copy() {
+    : > "$CLEAN_FILE"
+    bad_lines=$(awk -F'|' -v clean="$CLEAN_FILE" '
+        NF == 6 && $1 != "" &&
+        ($2 == "easy" || $2 == "normal" || $2 == "hard") &&
+        $5 ~ /^[0-9]+$/ && $6 ~ /^[0-9]+$/ { print > clean; next }
+        { bad++ }
+        END { print bad + 0 }
+    ' "$GAMES_FILE")
+}
+
 show_header() {
     echo
-    echo
-    echo "GUESS THE NUMBER, Player-name: $name , Level: $level (1-$max)"
+    echo " GUESS THE NUMBER , Player: $name , Level: $level (1-$max) "
 }
 
 report_personal_best() {
@@ -66,7 +82,7 @@ play_game() {
 
     secret=$(( RANDOM % max + 1 ))
     start_epoch=$(date +%s)
-    start_text=$(date '+%d-%m-%Y %H:%M:%S')
+    start_text=$(date '+%Y-%m-%d %H:%M:%S')
 
     echo "I am thinking of a number from 1 to $max. Type q to stop."
 
@@ -83,12 +99,12 @@ play_game() {
             continue
         fi
 
-        # guess=$(( 10#$guess ))
+        guess=$(( 10#$guess ))
 
-        # if (( guess < 1 || guess > max )); then
-        #     echo "Your guess must be between 1 and $max."
-        #     continue
-        # fi
+        if (( guess < 1 || guess > max )); then
+            echo "Your guess must be between 1 and $max."
+            continue
+        fi
 
         (( tries++ ))
 
@@ -105,24 +121,11 @@ play_game() {
     end_text=$(date '+%Y-%m-%d %H:%M:%S')
     seconds=$(( end_epoch - start_epoch ))
 
-    echo "Correct! The number was $secret. You needed $tries tries ($seconds seconds)."
+    echo "Correct! The number was $secret. You tried $tries times ($seconds seconds)."
+    report_personal_best "$tries"
 
     echo "$name|$level|$start_text|$end_text|$tries|$seconds" >> "$GAMES_FILE"
 }
-
-while true; do
-    show_header
-    echo "1) Play"
-    echo "5) Quit"
-    read -r -p "Choose: " choice || break
-
-    case "$choice" in
-        1) play_game ;;
-        5) echo "Thank you for playing, $name!"; break ;;
-        *) echo "Please choose 1 or 5." ;;
-    esac
-done
-
 
 show_history() {
     local count
@@ -148,9 +151,7 @@ show_history() {
     ' "$CLEAN_FILE"
 }
 
-
 show_leaderboard() {
-    
     local rows
     rows=$(awk -F'|' -v l="$level" '$2 == l { print $1 "|" ($5 + 0) "|" ($6 + 0) "|" substr($3, 1, 10) }' "$CLEAN_FILE" \
         | LC_ALL=C sort -t'|' -k1,1 -k2,2n -k3,3n \
@@ -163,10 +164,36 @@ show_leaderboard() {
         return
     fi
 
-    echo "Leaderboard · $level · best game per player"
+    echo "Leaderboard , $level , best game per player"
     printf "%-4s %-15s %5s %9s  %s\n" "#" "PLAYER" "TRIES" "TIME" "DATE"
     awk -F'|' '{
         time = sprintf("%dm%02ds", int($3 / 60), $3 % 60)
         printf "%-4d %-15s %5d %9s  %s\n", NR, $1, $2, time, $4
     }' <<< "$rows"
 }
+
+
+while true; do
+    refresh_clean_copy
+    show_header
+
+    if (( bad_lines > 0 )); then
+        echo "Warning: $bad_lines damaged line(s) in the games file were skipped."
+    fi
+
+    echo "1) Play"
+    echo "2) My history"
+    echo "3) Leaderboard"
+    echo "4) Delete my history"
+    echo "5) Quit"
+    read -r -p "Choose: " choice || break
+
+    case "$choice" in
+        1) play_game ;;
+        2) show_history ;;
+        3) show_leaderboard ;;
+        4) echo "Delete my history is coming in the next slice." ;;
+        5) echo "Thank you, $name!"; break ;;
+        *) echo "Please choose 1, 2, 3, 4 or 5." ;;
+    esac
+done
