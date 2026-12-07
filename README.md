@@ -12,14 +12,14 @@ A Bash guessing game with three difficulty levels, a saved game history, a leade
 - The level is optional and not case-sensitive. The default is `normal`.
 - An unknown level, a bad name or more than two arguments prints the usage message and exits with status 1.
 
-Example: `./guess-game.sh ama hard`
+Example: `./guess-game.sh abega hard`
 
 ## Levels
 
- Level   .
- easy  1-50  . 
- normal  1-100  .
- hard    1-1000  .
+ Level
+ easy  1-50
+ normal  1-100
+ hard    1-1000
 
 ## Menu
 
@@ -33,9 +33,8 @@ Example: `./guess-game.sh ama hard`
 
 Games are saved in `~/.guess-game-games.txt`. Set the `GAMES_FILE` variable to use another file.
 
-```
-player|level|start time|end time|tries|duration in seconds
-ama|hard|2026-10-24 16:45:00|2026-10-24 16:47:12|11|132
-```
-
 A line is valid only if it has exactly 6 fields, a level of easy, normal or hard, and whole numbers for tries and seconds. Damaged lines are skipped everywhere, and the menu shows a warning with how many were skipped. They are never changed, except by "Delete my history".
+
+## Author
+
+Ntein Praises, full stack developer
