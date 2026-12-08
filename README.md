@@ -16,15 +16,16 @@ Example: `./guess-game.sh abega hard`
 
 ## Screenshots
 
-![alt text](<assets/img/Pasted image.png>)
-![alt text](<assets/img/Screenshot From 2026-12-07 15-30-38.png>)
+![leaderboard with levels](<assets/img/Pasted image.png>)
+![image 2 with game on](<assets/img/Screenshot From 2026-12-07 15-30-38.png>)
 
 ## Levels
 
- Level
- easy  1-50
- normal  1-100
- hard    1-1000
+| Level  | Range  |
+|--------|--------|
+| easy   | 1-50   |
+| normal | 1-100  |
+| hard   | 1-1000 |
 
 ## Menu
 
