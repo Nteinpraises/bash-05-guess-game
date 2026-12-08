@@ -1,18 +1,23 @@
 #!/bin/bash
+# guess-game.sh - Guess the Number, Weekend Edition
+# Usage: ./guess-game.sh NAME [easy|normal|hard]
+# Games file format: player|level|start time|end time|tries|duration in seconds
 
+# The games file: set GAMES_FILE to use another one (useful for tests)
+GAMES_FILE="${GAMES_FILE:-$HOME/.guess-game-games.txt}"
 
- GAMES_FILE="${GAMES_FILE:-$HOME/.guess-game-games.txt}"
-
+# Print the usage message on stderr
 usage() {
     echo "Usage: $0 NAME [easy|normal|hard]" >&2
 }
 
-
+# --- Check the arguments: 1 or 2 allowed ---
 if [[ $# -lt 1 || $# -gt 2 ]]; then
     usage
     exit 1
 fi
 
+# --- Check the player name: 1 to 15 letters or digits, stored in lowercase ---
 name="${1,,}"
 
 if [[ ! "$name" =~ ^[a-z0-9]{1,15}$ ]]; then
@@ -20,6 +25,7 @@ if [[ ! "$name" =~ ^[a-z0-9]{1,15}$ ]]; then
     exit 1
 fi
 
+# --- Choose the level (default normal) and its largest number ---
 level="${2:-normal}"
 level="${level,,}"
 
@@ -34,11 +40,13 @@ case "$level" in
         ;;
 esac
 
+# --- Make sure the games file exists and can be written ---
 if ! touch "$GAMES_FILE" 2>/dev/null; then
     echo "Error: cannot use the games file '$GAMES_FILE'" >&2
     exit 1
 fi
 
+# --- Temporary clean copy of the games file, removed when the script ends ---
 CLEAN_FILE=$(mktemp)
 trap 'rm -f "$CLEAN_FILE"' EXIT
 bad_lines=0
@@ -55,11 +63,13 @@ refresh_clean_copy() {
     ' "$GAMES_FILE")
 }
 
+# Print the menu title with the player, the level and its range
 show_header() {
     echo
-    echo " GUESS THE NUMBER , Player: $name , Level: $level (1-$max) "
+    echo "=== GUESS THE NUMBER · Player: $name · Level: $level (1-$max) ==="
 }
 
+# Compare the finished game with the player's best on the same level
 report_personal_best() {
     local tries="$1" best
     best=$(awk -F'|' -v p="$name" -v l="$level" '
@@ -76,6 +86,7 @@ report_personal_best() {
     fi
 }
 
+# Play one game: check every guess, then save the finished game
 play_game() {
     local secret guess tries=0
     local start_epoch end_epoch start_text end_text seconds
@@ -127,6 +138,7 @@ play_game() {
     echo "$name|$level|$start_text|$end_text|$tries|$seconds" >> "$GAMES_FILE"
 }
 
+# Show all the player's games (all levels) with a summary
 show_history() {
     local count
     count=$(awk -F'|' -v p="$name" '$1 == p { n++ } END { print n + 0 }' "$CLEAN_FILE")
@@ -151,6 +163,7 @@ show_history() {
     ' "$CLEAN_FILE"
 }
 
+# Show the top 5 of the current level: one best game per player
 show_leaderboard() {
     local rows
     rows=$(awk -F'|' -v l="$level" '$2 == l { print $1 "|" ($5 + 0) "|" ($6 + 0) "|" substr($3, 1, 10) }' "$CLEAN_FILE" \
@@ -164,7 +177,7 @@ show_leaderboard() {
         return
     fi
 
-    echo "Leaderboard , $level , best game per player"
+    echo "Leaderboard · $level · best game per player"
     printf "%-4s %-15s %5s %9s  %s\n" "#" "PLAYER" "TRIES" "TIME" "DATE"
     awk -F'|' '{
         time = sprintf("%dm%02ds", int($3 / 60), $3 % 60)
@@ -172,7 +185,33 @@ show_leaderboard() {
     }' <<< "$rows"
 }
 
+# Delete this player's lines (after a y/n question) through a temporary file
+delete_history() {
+    local answer count tmp
 
+    # Count every line of this player, damaged ones included
+    count=$(awk -F'|' -v p="$name" '$1 == p { n++ } END { print n + 0 }' "$GAMES_FILE")
+
+    read -r -p "Delete all your games ($count)? (y/n): " answer || return
+
+    case "${answer,,}" in
+        y|yes)
+            tmp=$(mktemp)
+            # Keep every line that does not belong to this player
+            awk -F'|' -v p="$name" '$1 != p' "$GAMES_FILE" > "$tmp"
+            mv "$tmp" "$GAMES_FILE"
+            echo "Deleted $count game(s)."
+            ;;
+        n|no)
+            echo "Nothing deleted."
+            ;;
+        *)
+            echo "Please answer y or n. Nothing deleted."
+            ;;
+    esac
+}
+
+# --- Menu loop: rebuild the clean copy, show the menu, run the choice ---
 while true; do
     refresh_clean_copy
     show_header
@@ -192,7 +231,7 @@ while true; do
         1) play_game ;;
         2) show_history ;;
         3) show_leaderboard ;;
-        4) echo "Delete my history is coming in the next slice." ;;
+        4) delete_history ;;
         5) echo "Thank you, $name!"; break ;;
         *) echo "Please choose 1, 2, 3, 4 or 5." ;;
     esac
